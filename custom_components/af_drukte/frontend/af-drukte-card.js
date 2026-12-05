@@ -6,7 +6,7 @@
  *   entity: sensor.af_drukte
  */
 
-const CARD_VERSION = "1.1.0";
+const CARD_VERSION = "1.1.1";
 
 const DEFAULTS = {
   color_busy_left: "#ffffff",
@@ -276,7 +276,7 @@ class AfDrukteCard extends HTMLElement {
         const isBest = cfg.show_best && best && h.hour === best.hour;
         const width = count > 0 ? Math.max((count / top) * 100, 3) : 0;
         const marker = isNow
-          ? `<div class="marker" style="left:${(now / top) * 100}%;--v:${vColor}" title="${t.now}: ${now}"></div>`
+          ? `<div class="marker" style="left:clamp(0px, calc(${Math.min((now / top) * 100, 100)}% - 6px), calc(100% - 12px));--v:${vColor}" title="${t.now}: ${now}"></div>`
           : "";
         return `
           <div class="row${isNow ? " current" : ""}${isBest ? " best" : ""}">
@@ -296,24 +296,25 @@ class AfDrukteCard extends HTMLElement {
         ${updated ? `<div class="updated" title="${t.updated}">${updated}</div>` : ""}
       </div>
 
-      <div class="hero" style="--v:${vColor}">
-        <div class="now">
+      <div class="top">
+        <div class="hero" style="--v:${vColor}">
           <span class="big">${now}</span>
-          <span class="sub">${now === 1 ? t.person : t.people} ${t.people_now}</span>
+          <span class="chip"><ha-icon icon="${VERDICT_ICONS[verdict] || "mdi:information-outline"}"></ha-icon>${vLabel}</span>
+          <span class="small sub">${now === 1 ? t.person : t.people} ${t.people_now}</span>
+          <span class="small message">${escapeHtml(vMessage)}</span>
         </div>
-        <div class="verdict">
-          <div class="chip"><ha-icon icon="${VERDICT_ICONS[verdict] || "mdi:information-outline"}"></ha-icon>${vLabel}</div>
-          <div class="message">${escapeHtml(vMessage)}</div>
-        </div>
+        ${
+          cfg.show_best && best
+            ? `<div class="best-box">
+                <span class="small label"><ha-icon icon="mdi:star"></ha-icon>${t.best}</span>
+                <span class="best-hour">${escapeHtml(best.hour)}</span>
+                <span class="small">±${best.typicalCount} ${best.typicalCount === 1 ? t.person : t.people}</span>
+              </div>`
+            : ""
+        }
       </div>
 
       ${compare}
-
-      ${
-        cfg.show_best && best
-          ? `<div class="best-line"><ha-icon icon="mdi:star"></ha-icon>${t.best}: <b>${escapeHtml(best.hour)}</b> · ±${best.typicalCount} ${t.people}</div>`
-          : ""
-      }
 
       ${hours.length ? `<div class="section">${t.expected}</div><div class="hours">${rows}</div>` : ""}
     `);
@@ -340,35 +341,47 @@ const STYLE = `
   .title ha-icon { color: var(--primary-color); --mdc-icon-size: 22px; }
   .updated { font-size: 0.8rem; color: var(--af-muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
 
+  /* Bovenste rij: advies-vlak (kleurt mee met advies) + rustigste moment (altijd groen) */
+  .top { display: flex; flex-wrap: wrap; gap: 10px; }
+  .hero, .best-box { border-radius: 12px; padding: 10px 14px; }
   .hero {
-    display: flex; align-items: center; gap: 16px;
-    padding: 14px 16px; border-radius: 14px;
+    flex: 1 1 220px; min-width: 0;
+    display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 14px; row-gap: 4px;
     background: color-mix(in srgb, var(--v) 12%, transparent);
     border: 1px solid color-mix(in srgb, var(--v) 25%, transparent);
   }
-  .now { display: flex; flex-direction: column; align-items: center; min-width: 72px; }
-  .big { font-size: 2.6rem; line-height: 1; font-weight: 700; color: var(--v); font-variant-numeric: tabular-nums; }
-  .sub { font-size: 0.72rem; color: var(--af-muted); text-align: center; margin-top: 4px; }
-  .verdict { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .big, .chip, .best-hour { font-size: 1.35rem; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .small { font-size: 0.82rem; line-height: 1.3; }
+  .big { color: var(--v); justify-self: center; }
   .chip {
-    align-self: flex-start; display: inline-flex; align-items: center; gap: 6px;
-    padding: 4px 12px 4px 8px; border-radius: 999px;
-    background: var(--v); color: #fff; font-weight: 600; font-size: 0.95rem;
+    justify-self: start; display: inline-flex; align-items: center; gap: 6px;
+    padding: 2px 12px 2px 8px; border-radius: 999px; background: var(--v); color: #fff; white-space: nowrap;
   }
-  .message { font-size: 0.88rem; color: var(--primary-text-color); }
+  .chip ha-icon { --mdc-icon-size: 20px; }
+  .sub { color: var(--af-muted); text-align: center; max-width: 7.5em; justify-self: center; }
+  .message { color: var(--primary-text-color); }
 
-  .compare { margin: 18px 2px 4px; }
+  .best-box {
+    --g: #43a047;
+    flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 2px;
+    background: color-mix(in srgb, var(--g) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--g) 25%, transparent);
+    color: var(--primary-text-color);
+  }
+  .best-box .label { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; color: var(--af-muted); }
+  .best-box ha-icon { --mdc-icon-size: 16px; color: #f9a825; }
+  .best-hour { color: var(--g); }
+
+  /* Vergelijking: label "normaal X" boven het streepje, met ruimte tot de vlakken erboven */
+  .compare { margin: 30px 0 2px; }
   .compare-track { position: relative; height: 8px; border-radius: 4px; background: var(--af-track); }
   .compare-fill { height: 100%; border-radius: 4px; transition: width 0.6s ease; }
-  .compare-usual { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--primary-text-color); opacity: 0.55; border-radius: 1px; }
+  .compare-usual { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--primary-text-color); opacity: 0.55; border-radius: 1px; }
   .compare-usual span {
-    position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
-    font-size: 0.7rem; white-space: nowrap; color: var(--af-muted);
+    position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%);
+    font-size: 0.72rem; line-height: 1; white-space: nowrap; color: var(--primary-text-color);
   }
   .compare-text { margin-top: 8px; font-size: 0.82rem; color: var(--af-muted); }
-
-  .best-line { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 0.88rem; color: var(--primary-text-color); }
-  .best-line ha-icon { color: #f9a825; }
 
   .section { margin: 16px 0 8px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--af-muted); }
   .hours { display: flex; flex-direction: column; gap: 5px; }
@@ -377,10 +390,10 @@ const STYLE = `
   .row.current .hour { color: var(--primary-text-color); font-weight: 700; }
   .track { position: relative; height: 12px; border-radius: 6px; background: var(--af-track); }
   .bar { height: 100%; border-radius: 6px; transition: width 0.6s ease; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-text-color, #000) 8%, transparent); }
+  /* Stip voor "nu": even hoog als de balk en altijd binnen de balk */
   .marker {
-    position: absolute; top: 50%; width: 14px; height: 14px; margin-left: -7px; margin-top: -7px;
+    position: absolute; top: 0; width: 12px; height: 12px; box-sizing: border-box;
     border-radius: 50%; background: var(--v); border: 2px solid var(--card-background-color, #fff);
-    box-shadow: 0 0 0 1px var(--v);
   }
   .count { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; font-size: 0.82rem; color: var(--primary-text-color); }
   .count ha-icon { --mdc-icon-size: 14px; color: #f9a825; }
