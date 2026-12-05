@@ -28,4 +28,6 @@ jobs:
         with:
           python-version: "3.14"
       - run: pip install pytest-homeassistant-custom-component
+      # De integratie hangt af van 'frontend' (voor de card); installeer de bijpassende versie.
+      - run: pip install "$(python -c "import json,os,homeassistant.components.frontend as f; print(json.load(open(os.path.join(os.path.dirname(f.__file__), 'manifest.json')))['requirements'][0])")"
       - run: python -m pytest -q

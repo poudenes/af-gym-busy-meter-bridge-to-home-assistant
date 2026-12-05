@@ -46,9 +46,44 @@ Instellingen → Apparaten & diensten → Anytime Fitness Drukte → **Configure
 De integratie ververst het AF-token zelf. Verloopt de sessie toch, dan krijg je in Home Assistant een melding
 **Opnieuw configureren**. Je krijgt dan een nieuwe sms-code en daarna draait alles weer.
 
-## Dashboard
+## Dashboard-card
 
-Markdown-kaart met advies, nu-vs-normaal en verwachting per uur: [`af-drukte-card.yaml`](af-drukte-card.yaml).
+De integratie brengt een eigen card mee, die automatisch wordt geladen. Je hoeft geen resource toe te voegen.
+Kies in je dashboard **Kaart toevoegen** → **Anytime Fitness Drukte**, of gebruik YAML:
+
+```yaml
+type: custom:af-drukte-card
+entity: sensor.af_drukte
+```
+
+De card toont het aantal mensen nu met het advies, de vergelijking met normaal, het rustigste moment
+en de verwachting per uur. De balken per uur hebben een vloeiend kleurverloop: hoe meer mensen er
+verwacht worden, hoe meer van de balk de rechterkleur heeft.
+
+| Optie | Standaard | Betekenis |
+|---|---|---|
+| `entity` | | De drukte-sensor, bv. `sensor.af_drukte` of `sensor.af_drukte_nl_1001` |
+| `title` | clubnaam | Eigen titel |
+| `color_busy_left` | `#ffffff` | Kleur links in de balk (rustig) |
+| `color_busy_right` | `#7b1fa2` | Kleur rechts in de balk (druk) |
+| `color_busy_max` | `25` | Bij dit aantal mensen is de balk (bijna) helemaal de rechterkleur |
+| `color_busy_transition` | `0.4` | Hoe geleidelijk de overgang is: `0` = harde grens, `1` = heel zacht |
+| `hours` | `0` | Aantal uren tonen (`0` = alle resterende uren van vandaag) |
+| `show_best` | `true` | Rustigste moment tonen |
+| `show_compare` | `true` | Vergelijking met normaal tonen |
+
+Kleuren mogen `#rrggbb`, een CSS-kleurnaam of `[r, g, b]` zijn. In de visuele editor kies je ze met een kleurkiezer.
+
+Zie je de card na een update niet, of de oude versie? Ververs de pagina hard (Cmd/Ctrl+Shift+R); in de companion-app wis je de frontend-cache in de app-instellingen.
+
+### Markdown-alternatief
+
+[`af-drukte-card.yaml`](af-drukte-card.yaml) is dezelfde informatie als gewone Markdown-kaart, zonder eigen card.
+Het kleurverloop gaat daar in stapjes per blokje. De opties staan bovenaan het bestand.
+
+**Kaart blijft leeg?** Bestond `sensor.af_drukte` nog (bv. van de Docker-bridge) toen je de integratie installeerde,
+dan heet de sensor `sensor.af_drukte_2`. Hernoem de entiteit-ID's bij Instellingen → Entiteiten
+(ook `_normaal_2` en `_advies_2`), of vul de juiste naam in bij `entity`.
 
 ## Overstappen van de Docker-bridge
 

@@ -1,6 +1,35 @@
 type: markdown
-content: >-
+content: |-
+  {#- ==================== OPTIES ==================== -#}
   {%- set s = 'sensor.af_drukte' -%}
+  {#- Kleur links (rustig) en rechts (druk) van de balken per uur, als #rrggbb. -#}
+  {%- set color_busy_left = '#ffffff' -%}
+  {%- set color_busy_right = '#7b1fa2' -%}
+  {#- Bij dit aantal mensen is de balk (bijna) helemaal de rechterkleur.
+      Minder mensen = meer linkerkleur, de rechterkleur alleen aan het eind. -#}
+  {%- set color_busy_max = 25 -%}
+  {#- Hoe geleidelijk de overgang is: 0 = harde grens, 1 = heel zacht verloop. -#}
+  {%- set color_busy_transition = 0.4 -%}
+  {#- Lengte van de langste balk in blokjes. -#}
+  {%- set bar_width = 12 -%}
+  {#- ================================================= -#}
+  {%- macro rgb(c) -%}{{ c[1:3] | int(0, 16) }},{{ c[3:5] | int(0, 16) }},{{ c[5:7] | int(0, 16) }}{%- endmacro -%}
+  {%- macro busy_bar(count, top) -%}
+  {%- set n = (count / top * bar_width) | round(0) | int -%}
+  {%- set f = [count / [color_busy_max, 1] | max, 1] | min -%}
+  {%- set a = rgb(color_busy_left).split(',') | map('int') | list -%}
+  {%- set b = rgb(color_busy_right).split(',') | map('int') | list -%}
+  {%- for i in range(n) -%}
+  {%- set p = (i + 0.5) / n -%}
+  {%- if color_busy_transition > 0 -%}
+  {%- set x = [[(p - (1 - f)) / color_busy_transition + 0.5, 0] | max, 1] | min -%}
+  {%- set t = x * x * (3 - 2 * x) -%}
+  {%- else -%}
+  {%- set t = 1 if p >= 1 - f else 0 -%}
+  {%- endif -%}
+  <font color="#{% for k in range(3) %}{{ '%02x' | format((a[k] + (b[k] - a[k]) * t) | round(0) | int) }}{% endfor %}">█</font>
+  {%- endfor -%}
+  {%- endmacro -%}
   {%- if states(s) in ['unknown', 'unavailable'] -%}
   <ha-alert alert-type="info">Nog geen drukte-informatie beschikbaar.</ha-alert>
   {%- else -%}
@@ -24,12 +53,11 @@ content: >-
   | Uur | Drukte |
   |:--|:--|
   {% for u in dag -%}
-  {%- set bar = '█' * ((u.typicalCount / top * 12) | round(0) | int) -%}
   {%- if loop.first -%}
-  | **{{ u.hour }}** normaal | <font color="#9e9e9e">{{ bar }}</font> {{ u.typicalCount }} |
-  | **nu** echt | <font color="{{ hex }}">{{ '█' * ((nu / top * 12) | round(0) | int) }}</font> **{{ nu }}** ({{ '+' if nu >= u.typicalCount else '' }}{{ nu - u.typicalCount }}) |
+  | **{{ u.hour }}** normaal | {{ busy_bar(u.typicalCount, top) }} {{ u.typicalCount }} |
+  | **nu** echt | <font color="{{ hex }}">{{ '█' * ((nu / top * bar_width) | round(0) | int) }}</font> **{{ nu }}** ({{ '+' if nu >= u.typicalCount else '' }}{{ nu - u.typicalCount }}) |
   {% else -%}
-  | {{ u.hour }} | {{ bar }} {{ u.typicalCount }}{{ ' ⭐' if best and u.hour == best.hour else '' }} |
+  | {{ u.hour }} | {{ busy_bar(u.typicalCount, top) }} {{ u.typicalCount }}{{ ' ⭐' if best and u.hour == best.hour else '' }} |
   {% endif -%}
   {% endfor %}
   <sub>Bijgewerkt om {{ (state_attr(s, 'updated') or '')[11:16] }}</sub>
